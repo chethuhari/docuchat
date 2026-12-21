@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Sign Up{% endblock %}
+
+{% block content %}
+<section class="auth-wrapper">
+  <div class="card auth-card">
+    <h1 class="auth-title">Create your account</h1>
+    <p class="auth-subtitle">Upload syllabi, notes, or research papers and ask questions instantly.</p>
+
+    <form method="POST" action="{{ url_for('auth.signup') }}" class="form-stack">
+      <div class="form-group">
+        <label for="full_name">Full name</label>
+        <input
+          type="text"
+          id="full_name"
+          name="full_name"
+          value="{{ full_name or '' }}"
+          placeholder="e.g., Chethan Gowda"
+          minlength="2"
+          required
+          autocomplete="name"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email address</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          value="{{ email or '' }}"
+          placeholder="student@college.edu"
+          required
+          autocomplete="email"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          placeholder="At least 6 characters"
+          minlength="6"
+          required
+          autocomplete="new-password"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="confirm_password">Confirm password</label>
+        <input
+          type="password"
+          id="confirm_password"
+          name="confirm_password"
+          placeholder="Re-enter your password"
+          minlength="6"
+          required
+          autocomplete="new-password"
+        />
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+    </form>
+
+    <p class="auth-footer">
+      Already have an account?
+      <a href="{{ url_for('auth.login') }}">Log in here</a>
+    </p>
+  </div>
+</section>
+{% endblock %}

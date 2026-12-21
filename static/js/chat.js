@@ -1,0 +1,244 @@
+/**
+ * chat.js - Loads chat history, sends questions to the RAG API,
+ * and renders answers with expandable source chunk citations.
+ *
+ * Uses textContent instead of innerHTML for safety against XSS attacks.
+ */
+
+const chatLayout = document.querySelector(".chat-layout");
+const chatId = chatLayout.dataset.chatId;
+
+const messagesContainer = document.getElementById("messages-container");
+const askForm = document.getElementById("ask-form");
+const questionInput = document.getElementById("question-input");
+const sendBtn = document.getElementById("send-btn");
+const chatError = document.getElementById("chat-error");
+const chatTitleText = document.getElementById("chat-title-text");
+const sidebar = document.getElementById("chat-sidebar");
+const sidebarToggle = document.getElementById("sidebar-toggle");
+
+const SUGGESTED_QUESTIONS = [
+  "Give me a summary of this document",
+  "What are the main topics covered?",
+  "List any important units, dates, or requirements",
+];
+
+function showError(message) {
+  chatError.textContent = message;
+  chatError.classList.remove("hidden");
+}
+
+function hideError() {
+  chatError.textContent = "";
+  chatError.classList.add("hidden");
+}
+
+function scrollToBottom() {
+  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+// Toggle sidebar drawer on small/mobile screens
+if (sidebarToggle) {
+  sidebarToggle.addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+  });
+}
+
+function renderWelcomeState() {
+  messagesContainer.textContent = "";
+
+  const box = document.createElement("div");
+  box.className = "welcome-box";
+
+  const heading = document.createElement("h2");
+  heading.textContent = "Ask anything about your PDF";
+
+  const desc = document.createElement("p");
+  desc.textContent =
+    "DocuChat finds the most relevant chunks from your document and shows the exact page citations below every answer.";
+
+  const chips = document.createElement("div");
+  chips.className = "chip-list";
+
+  SUGGESTED_QUESTIONS.forEach((text) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-btn";
+    btn.textContent = text;
+    btn.addEventListener("click", () => {
+      questionInput.value = text;
+      sendQuestion(text);
+    });
+    chips.appendChild(btn);
+  });
+
+  box.appendChild(heading);
+  box.appendChild(desc);
+  box.appendChild(chips);
+  messagesContainer.appendChild(box);
+}
+
+function appendMessage(role, content, sources = [], extraBubbleClass = "") {
+  // Remove welcome placeholder before adding the first real message
+  const welcomeBox = messagesContainer.querySelector(".welcome-box");
+  if (welcomeBox) {
+    welcomeBox.remove();
+  }
+
+  const wrapper = document.createElement("div");
+  wrapper.className = `message message-${role}`;
+
+  const roleLabel = document.createElement("div");
+  roleLabel.className = "message-role";
+  roleLabel.textContent = role === "user" ? "You" : "DocuChat AI";
+
+  const bubble = document.createElement("div");
+  bubble.className = `message-bubble ${extraBubbleClass}`.trim();
+  bubble.textContent = content;
+
+  wrapper.appendChild(roleLabel);
+  wrapper.appendChild(bubble);
+
+  // Render expandable source citations under AI answers
+  if (role === "assistant" && Array.isArray(sources) && sources.length > 0) {
+    const details = document.createElement("details");
+    details.className = "sources-box";
+
+    const summary = document.createElement("summary");
+    summary.textContent = `View Sources (${sources.length} chunk${sources.length === 1 ? "" : "s"})`;
+    details.appendChild(summary);
+
+    sources.forEach((src) => {
+      const item = document.createElement("div");
+      item.className = "source-item";
+
+      const meta = document.createElement("div");
+      meta.className = "source-meta";
+      const scorePercent =
+        typeof src.score === "number" ? ` • Match ${(src.score * 100).toFixed(0)}%` : "";
+      meta.textContent = `Page ${src.page_number} • Chunk #${src.chunk_index + 1}${scorePercent}`;
+
+      const snippet = document.createElement("div");
+      snippet.className = "source-snippet";
+      snippet.textContent = src.snippet;
+
+      item.appendChild(meta);
+      item.appendChild(snippet);
+      details.appendChild(item);
+    });
+
+    wrapper.appendChild(details);
+  }
+
+  messagesContainer.appendChild(wrapper);
+  scrollToBottom();
+  return wrapper;
+}
+
+async function loadMessages() {
+  try {
+    const response = await fetch(`/api/chats/${chatId}/messages`);
+    const data = await response.json();
+
+    if (!response.ok) {
+      showError(data.error || "Could not load chat history.");
+      messagesContainer.textContent = "";
+      return;
+    }
+
+    const messages = data.messages || [];
+    messagesContainer.textContent = "";
+
+    if (messages.length === 0) {
+      renderWelcomeState();
+      return;
+    }
+
+    messages.forEach((msg) => {
+      appendMessage(msg.role, msg.content, msg.sources || []);
+    });
+  } catch (err) {
+    showError("Network error while loading messages.");
+  }
+}
+
+async function sendQuestion(rawQuestion) {
+  const question = rawQuestion.trim();
+  if (!question) return;
+
+  hideError();
+  sendBtn.disabled = true;
+  questionInput.disabled = true;
+  questionInput.value = "";
+
+  // Show user's message immediately and add a temporary thinking bubble
+  const userMsgEl = appendMessage("user", question);
+  const thinkingEl = appendMessage(
+    "assistant",
+    "Searching PDF chunks and generating answer...",
+    [],
+    "thinking-bubble"
+  );
+
+  try {
+    const response = await fetch(`/api/chats/${chatId}/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    const data = await response.json();
+
+    thinkingEl.remove();
+
+    if (!response.ok) {
+      // Remove unsaved user bubble on API failure so UI matches DB history
+      userMsgEl.remove();
+      questionInput.value = question;
+      showError(data.error || "Failed to generate an answer.");
+      return;
+    }
+
+    appendMessage("assistant", data.answer, data.sources || []);
+
+    // Reflect auto-generated title after the very first question
+    if (
+      chatTitleText.textContent.startsWith("Chat: ") ||
+      chatTitleText.textContent === "New Chat"
+    ) {
+      const shortTitle =
+        question.length > 55 ? `${question.slice(0, 55)}...` : question;
+      chatTitleText.textContent = shortTitle;
+      const activeSidebarTitle = document.querySelector(
+        ".sidebar-chat-item.active .sidebar-chat-title"
+      );
+      if (activeSidebarTitle) {
+        activeSidebarTitle.textContent = shortTitle;
+      }
+    }
+  } catch (err) {
+    thinkingEl.remove();
+    userMsgEl.remove();
+    questionInput.value = question;
+    showError("Network error while contacting DocuChat server.");
+  } finally {
+    sendBtn.disabled = false;
+    questionInput.disabled = false;
+    questionInput.focus();
+  }
+}
+
+askForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendQuestion(questionInput.value);
+});
+
+// Press Enter to send, Shift+Enter for a newline
+questionInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendQuestion(questionInput.value);
+  }
+});
+
+// Load saved conversation when the page opens
+loadMessages();

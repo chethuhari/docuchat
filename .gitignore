@@ -1,0 +1,17 @@
+# Secret keys & environment files
+.env
+
+# Python virtual environment & cache
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Local SQLite database & user-uploaded PDFs
+instance/
+uploads/
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+.vscode/

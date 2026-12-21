@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ chat.title }}{% endblock %}
+{% block main_class %}chat-shell{% endblock %}
+
+{% block content %}
+<div class="chat-layout" data-chat-id="{{ chat.id }}">
+  <!-- Left Sidebar: Current Document Info & Chat Switcher -->
+  <aside class="chat-sidebar" id="chat-sidebar">
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline btn-block btn-sm">
+      &larr; Back to Dashboard
+    </a>
+
+    <div class="doc-info-box">
+      <div class="doc-info-label">Active Document</div>
+      <div class="doc-info-name" title="{{ chat.original_filename }}">
+        {{ chat.original_filename }}
+      </div>
+      <div class="doc-info-meta">
+        {{ chat.page_count }} page{{ '' if chat.page_count == 1 else 's' }}
+        &bull; {{ chat.chunk_count }} chunk{{ '' if chat.chunk_count == 1 else 's' }}
+      </div>
+    </div>
+
+    <div class="sidebar-section-title">Your Saved Chats</div>
+    <div class="sidebar-chat-list">
+      {% for item in all_chats %}
+        <a
+          href="{{ url_for('chat_page', chat_id=item.id) }}"
+          class="sidebar-chat-item {% if item.id == chat.id %}active{% endif %}"
+          title="{{ item.title }}"
+        >
+          <span class="sidebar-chat-title">{{ item.title }}</span>
+          <span class="sidebar-chat-doc">{{ item.original_filename }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <!-- Right Main Chat Area -->
+  <section class="chat-main">
+    <header class="chat-header">
+      <button type="button" id="sidebar-toggle" class="btn btn-outline btn-sm mobile-only">
+        Chats
+      </button>
+      <div class="chat-header-info">
+        <h1 id="chat-title-text" class="chat-title">{{ chat.title }}</h1>
+        <p class="chat-subtitle">Answers are grounded in <strong>{{ chat.original_filename }}</strong> with page citations.</p>
+      </div>
+    </header>
+
+    <!-- Chat Messages Area -->
+    <div id="messages-container" class="messages-container" aria-live="polite">
+      <p class="empty-state">Loading conversation...</p>
+    </div>
+
+    <!-- Error Notice (shown only when an API error happens) -->
+    <div id="chat-error" class="status-banner status-error hidden" role="alert"></div>
+
+    <!-- Question Input Bar -->
+    <form id="ask-form" class="ask-form">
+      <textarea
+        id="question-input"
+        rows="2"
+        placeholder="Ask a question about this PDF... (Press Enter to send, Shift+Enter for new line)"
+        maxlength="2000"
+        required
+      ></textarea>
+      <button type="submit" id="send-btn" class="btn btn-primary">Send</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}

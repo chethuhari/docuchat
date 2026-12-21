@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Hello, {{ user_name or 'there' }}</h1>
+    <p class="muted">Upload a PDF document, start a chat, or manage your saved documents and chats.</p>
+  </div>
+</section>
+
+<!-- Status message box for upload / delete feedback -->
+<div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
+
+<!-- PDF Upload Card -->
+<section class="card upload-card">
+  <div class="card-header">
+    <h2>Upload a New PDF</h2>
+    <span class="badge">Max 16 MB &bull; Text PDFs</span>
+  </div>
+
+  <form id="upload-form" class="upload-form">
+    <label for="pdf-file" class="file-drop">
+      <input type="file" id="pdf-file" name="file" accept="application/pdf,.pdf" required />
+      <span id="file-label" class="file-label-text">Choose a PDF file (e.g., college syllabus, notes, handbook)</span>
+    </label>
+    <button type="submit" id="upload-btn" class="btn btn-primary">
+      Upload &amp; Process
+    </button>
+  </form>
+</section>
+
+<!-- Dashboard Grid: Documents + Chats -->
+<div class="dashboard-grid">
+  <!-- Saved Documents -->
+  <section class="card">
+    <div class="card-header">
+      <h2>Your Documents</h2>
+      <span id="doc-count-badge" class="badge">0</span>
+    </div>
+    <div id="documents-list" class="item-list">
+      <p class="empty-state">Loading documents...</p>
+    </div>
+  </section>
+
+  <!-- Saved Chats -->
+  <section class="card">
+    <div class="card-header">
+      <h2>Your Chats</h2>
+      <span id="chat-count-badge" class="badge">0</span>
+    </div>
+    <div id="chats-list" class="item-list">
+      <p class="empty-state">Loading chats...</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
