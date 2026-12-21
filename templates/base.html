@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}DocuChat{% endblock %} | RAG Document Q&A</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body>
@@ -11,7 +12,11 @@
   <header class="navbar">
     <div class="nav-inner">
       <a class="brand" href="{{ url_for('index') }}">
-        <span class="brand-icon" aria-hidden="true">DC</span>
+        <img
+          src="{{ url_for('static', filename='images/logo.svg') }}"
+          alt="DocuChat logo"
+          class="brand-logo"
+        />
         <span class="brand-text">DocuChat</span>
       </a>
 

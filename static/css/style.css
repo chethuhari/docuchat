@@ -90,18 +90,11 @@ a:hover {
   text-decoration: none;
 }
 
-.brand-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.brand-logo {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  display: block;
 }
 
 .nav-links {

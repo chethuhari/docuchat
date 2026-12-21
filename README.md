@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="static/images/logo.svg" alt="DocuChat Logo" width="76" />
+</p>
+
 # DocuChat: RAG Document Question-Answering Chatbot
 
 A full-stack web application that lets users upload PDF documents (such as college syllabi, notes, or handbooks) and ask natural-language questions grounded directly in those documents — complete with **page-number source citations** and persistent chat history.
@@ -60,7 +64,8 @@ docuchat/
 ├── database.py             # SQLite connection & initialization helpers
 ├── rag.py                  # PDF extraction, chunking, TF-IDF & Gemini API call
 ├── schema.sql              # SQL schema (5 tables + indexes + sample queries)
-├── requirements.txt        # Python dependencies
+├── requirements.txt        # Python dependencies (includes gunicorn for deployment)
+├── render.yaml             # Render.com deployment blueprint
 ├── .env.example            # Environment variable template
 ├── .gitignore              # Excludes .env, venv/, instance/, uploads/
 ├── templates/              # Jinja2 HTML pages
@@ -72,6 +77,8 @@ docuchat/
 └── static/
     ├── css/
     │   └── style.css
+    ├── images/
+    │   └── logo.svg
     └── js/
         ├── dashboard.js
         └── chat.js
@@ -97,7 +104,7 @@ See [schema.sql](schema.sql) for full DDL and sample SQL queries.
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/YOUR-USERNAME/docuchat.git
+git clone https://github.com/chethuhari/docuchat.git
 cd docuchat
 ```
 
@@ -180,6 +187,17 @@ Open **`http://127.0.0.1:5000`** in your browser. The SQLite database (`instance
 | `GET` | `/api/chats/<chat_id>/messages` | Fetch message history with citations |
 | `POST` | `/api/chats/<chat_id>/ask` | Run RAG pipeline and return answer + sources |
 | `DELETE` | `/api/chats/<chat_id>` | Delete a chat and its messages |
+
+---
+
+## Deploy on Render (Live URL)
+
+1. Push this repository to GitHub (includes `gunicorn` in `requirements.txt` and `render.yaml`).
+2. Sign in to [Render](https://render.com) with GitHub → **New +** → **Blueprint** (or **Web Service**) → select **`chethuhari/docuchat`**.
+3. Add your `GEMINI_API_KEY` under **Environment Variables** (`SECRET_KEY` is auto-generated).
+4. Click **Deploy** — Render builds the app and gives you a live `https://...onrender.com` link.
+
+> **Note:** Render's free tier uses temporary disk storage, so SQLite data and uploaded PDFs reset on redeploy/restart. For permanent production storage, upgrade to PostgreSQL + cloud object storage (or host on a persistent disk / PythonAnywhere).
 
 ---
 
