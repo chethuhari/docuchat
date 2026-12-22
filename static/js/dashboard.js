@@ -7,6 +7,7 @@
 
 const uploadForm = document.getElementById("upload-form");
 const fileInput = document.getElementById("pdf-file");
+const fileDrop = document.querySelector(".file-drop");
 const fileLabel = document.getElementById("file-label");
 const uploadBtn = document.getElementById("upload-btn");
 const statusBanner = document.getElementById("status-banner");
@@ -14,6 +15,47 @@ const documentsList = document.getElementById("documents-list");
 const chatsList = document.getElementById("chats-list");
 const docCountBadge = document.getElementById("doc-count-badge");
 const chatCountBadge = document.getElementById("chat-count-badge");
+
+function updateSelectedFileLabel() {
+  const file = fileInput.files[0];
+  if (file) {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    fileLabel.textContent = `Selected: ${file.name} (${sizeMb} MB)`;
+  } else {
+    fileLabel.textContent = "Drag & drop a PDF here, or click to choose (syllabus, notes)";
+  }
+}
+
+// Drag-and-drop PDF support
+if (fileDrop) {
+  ["dragenter", "dragover"].forEach((evtName) => {
+    fileDrop.addEventListener(evtName, (e) => {
+      e.preventDefault();
+      fileDrop.classList.add("drag-over");
+    });
+  });
+
+  ["dragleave", "drop"].forEach((evtName) => {
+    fileDrop.addEventListener(evtName, (e) => {
+      e.preventDefault();
+      fileDrop.classList.remove("drag-over");
+    });
+  });
+
+  fileDrop.addEventListener("drop", (e) => {
+    const droppedFiles = e.dataTransfer?.files;
+    if (!droppedFiles || droppedFiles.length === 0) return;
+    const file = droppedFiles[0];
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      showStatus("Please drop a valid .pdf file.", "error");
+      return;
+    }
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    fileInput.files = dt.files;
+    updateSelectedFileLabel();
+  });
+}
 
 function showStatus(message, type = "success") {
   statusBanner.textContent = message;

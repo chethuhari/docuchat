@@ -56,6 +56,10 @@ body {
   padding: 0;
   font-family: var(--font);
   background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.12), transparent 38%),
+    radial-gradient(circle at 88% 85%, rgba(6, 182, 212, 0.10), transparent 36%);
+  background-attachment: fixed;
   color: var(--text);
   line-height: 1.5;
 }
@@ -80,7 +84,9 @@ a:hover {
 
 /* ---------- Navbar ---------- */
 .navbar {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -203,12 +209,15 @@ a:hover {
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary) 0%, #0ea5e9 100%);
   color: #fff;
+  box-shadow: 0 4px 14px rgba(59, 91, 219, 0.28);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(59, 91, 219, 0.36);
 }
 
 .btn-outline {
@@ -389,9 +398,11 @@ textarea:focus {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.file-drop:hover {
+.file-drop:hover,
+.file-drop.drag-over {
   border-color: var(--primary);
   background: var(--primary-soft);
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.14);
 }
 
 .file-drop input[type="file"] {
@@ -659,6 +670,18 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   max-width: 82%;
+  animation: messageIn 0.22s ease-out;
+}
+
+@keyframes messageIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .message-user {
@@ -812,6 +835,9 @@ textarea:focus {
 /* ---------- Copy Button, Typing Dots & Quiz Card ---------- */
 .chat-header-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   flex-shrink: 0;
 }
 

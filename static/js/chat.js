@@ -17,6 +17,7 @@ const chatTitleText = document.getElementById("chat-title-text");
 const sidebar = document.getElementById("chat-sidebar");
 const sidebarToggle = document.getElementById("sidebar-toggle");
 const quizBtn = document.getElementById("quiz-btn");
+const exportBtn = document.getElementById("export-btn");
 
 const SUGGESTED_QUESTIONS = [
   "Give me a summary of this document",
@@ -520,6 +521,43 @@ if (quizBtn) {
     } finally {
       quizBtn.disabled = false;
       quizBtn.textContent = "Quiz Me";
+    }
+  });
+}
+
+if (exportBtn) {
+  exportBtn.addEventListener("click", async () => {
+    hideError();
+    try {
+      const response = await fetch(`/api/chats/${chatId}/messages`);
+      const data = await response.json();
+      const messages = data.messages || [];
+      if (messages.length === 0) {
+        showError("Ask at least one question before exporting notes.");
+        return;
+      }
+
+      const lines = [`# ${chatTitleText.textContent.trim()}\n`];
+      messages.forEach((m) => {
+        const speaker = m.role === "user" ? "Question" : "DocuChat AI";
+        lines.push(`## ${speaker}\n${m.content}\n`);
+        if (m.role === "assistant" && Array.isArray(m.sources) && m.sources.length > 0) {
+          const pages = m.sources.map((s) => `Page ${s.page_number}`).join(", ");
+          lines.push(`*Sources: ${pages}*\n`);
+        }
+      });
+
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `docuchat-notes-${chatId}.md`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showError("Could not export notes right now.");
     }
   });
 }
