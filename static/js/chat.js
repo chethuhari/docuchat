@@ -16,6 +16,7 @@ const chatError = document.getElementById("chat-error");
 const chatTitleText = document.getElementById("chat-title-text");
 const sidebar = document.getElementById("chat-sidebar");
 const sidebarToggle = document.getElementById("sidebar-toggle");
+const quizBtn = document.getElementById("quiz-btn");
 
 const SUGGESTED_QUESTIONS = [
   "Give me a summary of this document",
@@ -214,19 +215,52 @@ function appendMessage(role, content, sources = [], extraBubbleClass = "") {
   const wrapper = document.createElement("div");
   wrapper.className = `message message-${role}`;
 
+  const roleRow = document.createElement("div");
+  roleRow.className = "message-role-row";
+
   const roleLabel = document.createElement("div");
   roleLabel.className = "message-role";
   roleLabel.textContent = role === "user" ? "You" : "DocuChat AI";
+  roleRow.appendChild(roleLabel);
+
+  if (role === "assistant" && !extraBubbleClass) {
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "copy-btn";
+    copyBtn.textContent = "Copy";
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(content);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => {
+          copyBtn.textContent = "Copy";
+        }, 1500);
+      } catch (err) {
+        copyBtn.textContent = "Failed";
+      }
+    });
+    roleRow.appendChild(copyBtn);
+  }
 
   const bubble = document.createElement("div");
   bubble.className = `message-bubble ${extraBubbleClass}`.trim();
-  if (role === "assistant" && !extraBubbleClass) {
+  if (extraBubbleClass === "thinking-bubble") {
+    const dots = document.createElement("span");
+    dots.className = "typing-dots";
+    for (let i = 0; i < 3; i += 1) {
+      dots.appendChild(document.createElement("span"));
+    }
+    const label = document.createElement("span");
+    label.textContent = ` ${content}`;
+    bubble.appendChild(dots);
+    bubble.appendChild(label);
+  } else if (role === "assistant") {
     renderFormattedMarkdown(bubble, content);
   } else {
     bubble.textContent = content;
   }
 
-  wrapper.appendChild(roleLabel);
+  wrapper.appendChild(roleRow);
   wrapper.appendChild(bubble);
 
   // Render expandable source citations under AI answers
@@ -369,6 +403,126 @@ questionInput.addEventListener("keydown", (event) => {
     sendQuestion(questionInput.value);
   }
 });
+
+// Interactive 5-MCQ Quiz Generator
+function renderQuizCard(questions) {
+  const welcomeBox = messagesContainer.querySelector(".welcome-box");
+  if (welcomeBox) {
+    welcomeBox.remove();
+  }
+
+  const card = document.createElement("div");
+  card.className = "quiz-card";
+
+  const header = document.createElement("div");
+  header.className = "quiz-header";
+
+  const title = document.createElement("h3");
+  title.textContent = `Practice Quiz (${questions.length} Questions)`;
+
+  const scoreBadge = document.createElement("span");
+  scoreBadge.className = "badge";
+  let score = 0;
+  let answered = 0;
+  scoreBadge.textContent = `Score: 0 / ${questions.length}`;
+
+  header.appendChild(title);
+  header.appendChild(scoreBadge);
+  card.appendChild(header);
+
+  questions.forEach((q, qIdx) => {
+    const qBlock = document.createElement("div");
+    qBlock.className = "quiz-question-block";
+
+    const qText = document.createElement("div");
+    qText.className = "quiz-question-text";
+    qText.textContent = `${qIdx + 1}. ${q.question}`;
+    qBlock.appendChild(qText);
+
+    const optionsDiv = document.createElement("div");
+    optionsDiv.className = "quiz-options";
+
+    const feedback = document.createElement("div");
+    feedback.className = "quiz-feedback hidden";
+
+    let locked = false;
+    (q.options || []).forEach((optText, optIdx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quiz-option";
+      btn.textContent = optText;
+
+      btn.addEventListener("click", () => {
+        if (locked) return;
+        locked = true;
+        answered += 1;
+
+        const allBtns = optionsDiv.querySelectorAll(".quiz-option");
+        allBtns.forEach((b, idx) => {
+          b.disabled = true;
+          if (idx === q.correct_index) {
+            b.classList.add("correct");
+          }
+        });
+
+        if (optIdx === q.correct_index) {
+          score += 1;
+          feedback.className = "quiz-feedback status-success";
+          feedback.textContent = `Correct! ${q.explanation || ""} (Page ${q.page_number || "?"})`;
+        } else {
+          btn.classList.add("wrong");
+          feedback.className = "quiz-feedback status-error";
+          feedback.textContent = `Not quite. ${q.explanation || ""} (Page ${q.page_number || "?"})`;
+        }
+
+        scoreBadge.textContent = `Score: ${score} / ${questions.length}`;
+      });
+
+      optionsDiv.appendChild(btn);
+    });
+
+    qBlock.appendChild(optionsDiv);
+    qBlock.appendChild(feedback);
+    card.appendChild(qBlock);
+  });
+
+  messagesContainer.appendChild(card);
+  scrollToBottom();
+}
+
+if (quizBtn) {
+  quizBtn.addEventListener("click", async () => {
+    hideError();
+    quizBtn.disabled = true;
+    quizBtn.textContent = "Creating Quiz...";
+
+    const thinkingEl = appendMessage(
+      "assistant",
+      "Generating 5 practice MCQs from your PDF...",
+      [],
+      "thinking-bubble"
+    );
+
+    try {
+      const response = await fetch(`/api/chats/${chatId}/quiz`, { method: "POST" });
+      const data = await response.json();
+      thinkingEl.remove();
+
+      if (!response.ok) {
+        showError(data.error || "Could not generate quiz.");
+        return;
+      }
+
+      renderQuizCard(data.questions || []);
+    } catch (err) {
+      thinkingEl.remove();
+      showError("Network error while generating quiz.");
+    } finally {
+      quizBtn.disabled = false;
+      quizBtn.textContent = "Quiz Me";
+    }
+  });
+}
 
 // Load saved conversation when the page opens
 loadMessages();

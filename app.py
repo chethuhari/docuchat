@@ -31,6 +31,7 @@ from rag import (
     chunk_pages,
     extract_pdf_pages,
     generate_answer,
+    generate_quiz,
     retrieve_top_chunks,
 )
 
@@ -444,6 +445,39 @@ def create_app():
             "answer": answer,
             "sources": sources,
         })
+
+    @app.route("/api/chats/<int:chat_id>/quiz", methods=["POST"])
+    @login_required
+    def create_quiz(chat_id):
+        db = get_db()
+        chat = db.execute(
+            "SELECT id, document_id FROM chats WHERE id = ? AND user_id = ?",
+            (chat_id, session["user_id"]),
+        ).fetchone()
+        if chat is None:
+            return jsonify({"error": "Chat not found."}), 404
+
+        chunk_rows = db.execute(
+            """
+            SELECT chunk_index, page_number, content
+            FROM chunks
+            WHERE document_id = ?
+            ORDER BY chunk_index ASC
+            """,
+            (chat["document_id"],),
+        ).fetchall()
+        chunks = [dict(row) for row in chunk_rows]
+
+        try:
+            questions = generate_quiz(
+                chunks=chunks,
+                api_key=app.config["GEMINI_API_KEY"],
+                model=app.config["GEMINI_MODEL"],
+            )
+        except RuntimeError as exc:
+            return jsonify({"error": str(exc)}), 502
+
+        return jsonify({"questions": questions})
 
     @app.route("/api/chats/<int:chat_id>", methods=["DELETE"])
     @login_required

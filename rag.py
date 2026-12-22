@@ -8,6 +8,7 @@ Four simple steps:
 4. generate_answer()     -> Send top chunks + question to Google Gemini API.
 """
 
+import json
 import math
 import re
 from collections import Counter
@@ -314,3 +315,85 @@ def generate_answer(
         raise RuntimeError("The AI model returned no text. Please try again.")
 
     return answer_text
+
+
+def generate_quiz(chunks, api_key, model="gemini-3.5-flash-lite", num_questions=5):
+    """
+    Generate interactive multiple-choice questions (MCQs) from the PDF chunks.
+
+    Returns a list of dicts:
+    [{ question, options: [4 strings], correct_index, explanation, page_number }]
+    """
+    if not chunks:
+        raise RuntimeError("No text chunks found for this document.")
+
+    if not api_key or api_key == "your-gemini-api-key-here":
+        raise RuntimeError(
+            "GEMINI_API_KEY is missing. Copy .env.example to .env and add your real API key."
+        )
+
+    # Pick up to 5 evenly-spaced chunks across the document for variety
+    sample_count = min(len(chunks), 5)
+    step = max(1, len(chunks) // sample_count)
+    selected = chunks[::step][:sample_count]
+
+    context_text = "\n\n---\n\n".join(
+        f"[Page {c['page_number']}]\n{c['content']}" for c in selected
+    )
+
+    prompt = (
+        f"Based ONLY on the PDF excerpts below, create {num_questions} multiple-choice "
+        "questions to help a student revise.\n"
+        "Return a valid JSON array of objects. Each object MUST have exactly these keys:\n"
+        '- "question": string\n'
+        '- "options": array of 4 short answer strings\n'
+        '- "correct_index": integer (0, 1, 2, or 3)\n'
+        '- "explanation": 1-sentence explanation referencing the concept\n'
+        '- "page_number": integer page number from the excerpt\n\n'
+        f"PDF EXCERPTS:\n{context_text}"
+    )
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 1500,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    try:
+        response = requests.post(url, headers=headers, json=payload, timeout=35)
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Could not reach the Gemini API: {exc}") from exc
+
+    if response.status_code != 200:
+        try:
+            err_msg = response.json().get("error", {}).get("message", response.text)
+        except ValueError:
+            err_msg = response.text
+        raise RuntimeError(f"Gemini API error ({response.status_code}): {err_msg}")
+
+    data = response.json()
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise RuntimeError("Could not generate quiz. Please try again.")
+
+    raw_text = "".join(
+        p.get("text", "") for p in candidates[0].get("content", {}).get("parts", [])
+    ).strip()
+
+    try:
+        questions = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("The AI returned an invalid quiz format. Please try again.") from exc
+
+    if not isinstance(questions, list) or not questions:
+        raise RuntimeError("No quiz questions could be generated from this PDF.")
+
+    return questions[:num_questions]
