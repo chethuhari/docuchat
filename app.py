@@ -397,18 +397,32 @@ def create_app():
         )
         sources = build_sources(relevant_chunks)
 
-        # 3. Call Gemini API to generate a grounded answer
+        # 3. Load recent chat messages for follow-up question context
+        history_rows = db.execute(
+            """
+            SELECT role, content
+            FROM messages
+            WHERE chat_id = ?
+            ORDER BY id DESC
+            LIMIT 6
+            """,
+            (chat_id,),
+        ).fetchall()
+        chat_history = [dict(row) for row in reversed(history_rows)]
+
+        # 4. Call Gemini API to generate a grounded answer
         try:
             answer = generate_answer(
                 question=question,
                 relevant_chunks=relevant_chunks,
                 api_key=app.config["GEMINI_API_KEY"],
                 model=app.config["GEMINI_MODEL"],
+                chat_history=chat_history,
             )
         except RuntimeError as exc:
             return jsonify({"error": str(exc)}), 502
 
-        # 4. Save both user question and AI answer in SQLite
+        # 5. Save both user question and AI answer in SQLite
         db.execute(
             "INSERT INTO messages (chat_id, role, content, sources_json) VALUES (?, ?, ?, ?)",
             (chat_id, "user", question, None),

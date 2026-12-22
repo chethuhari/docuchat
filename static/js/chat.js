@@ -78,6 +78,132 @@ function renderWelcomeState() {
   messagesContainer.appendChild(box);
 }
 
+/**
+ * Safely format inline **bold** and `code` using DOM nodes (no innerHTML).
+ */
+function appendInlineMarkdown(parent, text) {
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      const strong = document.createElement("strong");
+      strong.textContent = token.slice(2, -2);
+      parent.appendChild(strong);
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      const code = document.createElement("code");
+      code.textContent = token.slice(1, -1);
+      parent.appendChild(code);
+    }
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
+/**
+ * Safely render simple Markdown (headings, lists, code blocks, paragraphs)
+ * into a container without using innerHTML (100% XSS-safe).
+ */
+function renderFormattedMarkdown(container, markdownText) {
+  const lines = String(markdownText || "").split(/\r?\n/);
+  let currentList = null;
+  let inCodeBlock = false;
+  let codeLines = [];
+
+  function closeList() {
+    if (currentList) {
+      container.appendChild(currentList);
+      currentList = null;
+    }
+  }
+
+  lines.forEach((rawLine) => {
+    const trimmed = rawLine.trim();
+
+    if (trimmed.startsWith("```")) {
+      closeList();
+      if (!inCodeBlock) {
+        inCodeBlock = true;
+        codeLines = [];
+      } else {
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        code.textContent = codeLines.join("\n");
+        pre.appendChild(code);
+        container.appendChild(pre);
+        inCodeBlock = false;
+        codeLines = [];
+      }
+      return;
+    }
+
+    if (inCodeBlock) {
+      codeLines.push(rawLine);
+      return;
+    }
+
+    if (!trimmed) {
+      closeList();
+      return;
+    }
+
+    const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      closeList();
+      const h = document.createElement("h4");
+      appendInlineMarkdown(h, headingMatch[1]);
+      container.appendChild(h);
+      return;
+    }
+
+    const bulletMatch = rawLine.match(/^\s*[-*]\s+(.+)$/);
+    if (bulletMatch) {
+      if (!currentList || currentList.tagName !== "UL") {
+        closeList();
+        currentList = document.createElement("ul");
+      }
+      const li = document.createElement("li");
+      appendInlineMarkdown(li, bulletMatch[1]);
+      currentList.appendChild(li);
+      return;
+    }
+
+    const orderedMatch = rawLine.match(/^\s*\d+\.\s+(.+)$/);
+    if (orderedMatch) {
+      if (!currentList || currentList.tagName !== "OL") {
+        closeList();
+        currentList = document.createElement("ol");
+      }
+      const li = document.createElement("li");
+      appendInlineMarkdown(li, orderedMatch[1]);
+      currentList.appendChild(li);
+      return;
+    }
+
+    closeList();
+    const p = document.createElement("p");
+    appendInlineMarkdown(p, trimmed);
+    container.appendChild(p);
+  });
+
+  if (inCodeBlock && codeLines.length > 0) {
+    const pre = document.createElement("pre");
+    const code = document.createElement("code");
+    code.textContent = codeLines.join("\n");
+    pre.appendChild(code);
+    container.appendChild(pre);
+  }
+  closeList();
+}
+
 function appendMessage(role, content, sources = [], extraBubbleClass = "") {
   // Remove welcome placeholder before adding the first real message
   const welcomeBox = messagesContainer.querySelector(".welcome-box");
@@ -94,7 +220,11 @@ function appendMessage(role, content, sources = [], extraBubbleClass = "") {
 
   const bubble = document.createElement("div");
   bubble.className = `message-bubble ${extraBubbleClass}`.trim();
-  bubble.textContent = content;
+  if (role === "assistant" && !extraBubbleClass) {
+    renderFormattedMarkdown(bubble, content);
+  } else {
+    bubble.textContent = content;
+  }
 
   wrapper.appendChild(roleLabel);
   wrapper.appendChild(bubble);

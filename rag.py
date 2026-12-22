@@ -216,13 +216,21 @@ def build_sources(relevant_chunks, snippet_length=220):
     return sources
 
 
-def generate_answer(question, relevant_chunks, api_key, model="gemini-3.5-flash-lite"):
+def generate_answer(
+    question,
+    relevant_chunks,
+    api_key,
+    model="gemini-3.5-flash-lite",
+    chat_history=None,
+):
     """
-    Send the retrieved chunks and user question to the Google Gemini API.
+    Send the retrieved chunks, recent chat history, and question to Gemini API.
 
     Raises RuntimeError with a clear message if the API key is missing or the call fails.
     """
-    if not relevant_chunks:
+    chat_history = chat_history or []
+
+    if not relevant_chunks and not chat_history:
         return (
             "I could not find relevant information for that question in the uploaded PDF. "
             "Try asking with keywords or topics that appear in the document."
@@ -234,19 +242,23 @@ def generate_answer(question, relevant_chunks, api_key, model="gemini-3.5-flash-
         )
 
     # Combine retrieved chunks into a clearly labeled context block
-    context_blocks = []
-    for chunk in relevant_chunks:
-        context_blocks.append(
-            f"[Page {chunk['page_number']} | Chunk #{chunk['chunk_index'] + 1}]\n"
-            f"{chunk['content']}"
+    if relevant_chunks:
+        context_blocks = [
+            f"[Page {chunk['page_number']} | Chunk #{chunk['chunk_index'] + 1}]\n{chunk['content']}"
+            for chunk in relevant_chunks
+        ]
+        context_text = "\n\n---\n\n".join(context_blocks)
+    else:
+        context_text = (
+            "(No new PDF excerpts matched directly. If this is a follow-up question, "
+            "use the earlier conversation; otherwise state it was not found in the document.)"
         )
-    context_text = "\n\n---\n\n".join(context_blocks)
 
     system_prompt = (
         "You are DocuChat, a helpful academic assistant. "
-        "Answer the user's question ONLY using the PDF excerpts provided below. "
+        "Answer the user's question ONLY using the PDF excerpts and prior conversation. "
         "Write in clear, simple English. "
-        "Whenever you state a fact, mention its page number like (Page 2). "
+        "Whenever you state a fact from the PDF, mention its page number like (Page 2). "
         "If the excerpts do not contain enough information, clearly say that "
         "the answer was not found in the uploaded document."
     )
@@ -257,6 +269,13 @@ def generate_answer(question, relevant_chunks, api_key, model="gemini-3.5-flash-
         f"ANSWER:"
     )
 
+    # Include recent turns so follow-up questions work naturally
+    contents = []
+    for msg in chat_history:
+        gemini_role = "model" if msg["role"] == "assistant" else "user"
+        contents.append({"role": gemini_role, "parts": [{"text": msg["content"]}]})
+    contents.append({"role": "user", "parts": [{"text": user_prompt}]})
+
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     headers = {
         "Content-Type": "application/json",
@@ -264,7 +283,7 @@ def generate_answer(question, relevant_chunks, api_key, model="gemini-3.5-flash-
     }
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "contents": contents,
         "generationConfig": {
             "temperature": 0.2,      # Low temperature = more factual, less guessing
             "maxOutputTokens": 1024,

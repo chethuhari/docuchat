@@ -677,6 +677,55 @@ textarea:focus {
   color: var(--text);
   border: 1px solid var(--border);
   border-bottom-left-radius: 3px;
+  white-space: normal;
+}
+
+.message-assistant .message-bubble p {
+  margin: 0 0 0.55rem;
+}
+
+.message-assistant .message-bubble p:last-child {
+  margin-bottom: 0;
+}
+
+.message-assistant .message-bubble h4 {
+  margin: 0.4rem 0 0.35rem;
+  font-size: 0.96rem;
+}
+
+.message-assistant .message-bubble ul,
+.message-assistant .message-bubble ol {
+  margin: 0.35rem 0 0.55rem;
+  padding-left: 1.3rem;
+}
+
+.message-assistant .message-bubble li {
+  margin-bottom: 0.25rem;
+}
+
+.message-assistant .message-bubble code {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.86em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.message-assistant .message-bubble pre {
+  background: #0f172a;
+  color: #f8fafc;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+
+.message-assistant .message-bubble pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
 }
 
 .thinking-bubble {
