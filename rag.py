@@ -216,7 +216,7 @@ def build_sources(relevant_chunks, snippet_length=220):
     return sources
 
 
-def generate_answer(question, relevant_chunks, api_key, model="gemini-2.5-flash"):
+def generate_answer(question, relevant_chunks, api_key, model="gemini-3.5-flash-lite"):
     """
     Send the retrieved chunks and user question to the Google Gemini API.
 

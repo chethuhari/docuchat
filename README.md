@@ -152,7 +152,7 @@ Add your keys to `.env`:
 ```env
 SECRET_KEY=your-generated-random-string
 GEMINI_API_KEY=your-gemini-api-key-from-google-ai-studio
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 Get a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 

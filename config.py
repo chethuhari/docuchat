@@ -31,7 +31,7 @@ class Config:
 
     # RAG & LLM settings (API key comes ONLY from .env)
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
     CHUNK_SIZE = 800       # Characters per text chunk
     CHUNK_OVERLAP = 150    # Overlapping characters between neighbor chunks
     TOP_K_CHUNKS = 3       # Number of best chunks sent to the LLM
